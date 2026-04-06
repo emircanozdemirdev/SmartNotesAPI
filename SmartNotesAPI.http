@@ -1,0 +1,36 @@
+@SmartNotesAPI_HostAddress = https://localhost:7194
+@token = YOUR_JWT_TOKEN_HERE
+
+POST {{SmartNotesAPI_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "demo@smartnotes.dev",
+  "password": "Password123!"
+}
+###
+
+POST {{SmartNotesAPI_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo@smartnotes.dev",
+  "password": "Password123!"
+}
+###
+
+GET {{SmartNotesAPI_HostAddress}}/api/notes
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+POST {{SmartNotesAPI_HostAddress}}/api/notes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "My first note",
+  "content": "This is a secure note."
+}
+###
