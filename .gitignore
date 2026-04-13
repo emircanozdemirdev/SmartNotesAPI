@@ -1,4 +1,30 @@
+## Build output
 bin/
 obj/
+
+## Visual Studio
 *.user
 *.suo
+*.userosscache
+*.sln.docstates
+.vs/
+
+## SQLite database files — never commit the DB to version control
+*.db
+*.db-shm
+*.db-wal
+
+## .NET user secrets
+**/secrets.json
+
+## Environment files
+.env
+.env.*
+
+## OS
+.DS_Store
+Thumbs.db
+
+## Logs
+*.log
+logs/
