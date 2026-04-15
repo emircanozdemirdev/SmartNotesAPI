@@ -8,5 +8,5 @@ public interface INoteService
     Task<NoteResponseDto> UpdateAsync(Guid userId, Guid noteId, UpdateNoteRequestDto request);
     Task DeleteAsync(Guid userId, Guid noteId);
     Task<NoteResponseDto> GetByIdForUserAsync(Guid userId, Guid noteId);
-    Task<List<NoteResponseDto>> GetAllForUserAsync(Guid userId);
+    Task<PagedNotesResponseDto> GetPagedForUserAsync(Guid userId, NoteListQueryDto query, CancellationToken cancellationToken = default);
 }

@@ -20,12 +20,13 @@ public class NotesController : ControllerBase
     }
 
     [HttpGet]
-    [ProducesResponseType(typeof(List<NoteResponseDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<List<NoteResponseDto>>> GetMyNotes()
+    [ProducesResponseType(typeof(PagedNotesResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedNotesResponseDto>> GetMyNotes([FromQuery] NoteListQueryDto query, CancellationToken cancellationToken)
     {
         var userId = GetCurrentUserId();
-        var notes = await _noteService.GetAllForUserAsync(userId);
-        return Ok(notes);
+        var page = await _noteService.GetPagedForUserAsync(userId, query, cancellationToken);
+        return Ok(page);
     }
 
     [HttpGet("{id:guid}")]

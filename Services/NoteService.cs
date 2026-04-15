@@ -8,6 +8,8 @@ namespace SmartNotesAPI.Services;
 
 public class NoteService : INoteService
 {
+    private const int MaxPageSize = 100;
+
     private readonly INoteRepository _noteRepository;
 
     public NoteService(INoteRepository noteRepository)
@@ -69,10 +71,60 @@ public class NoteService : INoteService
         return MapToResponse(note);
     }
 
-    public async Task<List<NoteResponseDto>> GetAllForUserAsync(Guid userId)
+    public async Task<PagedNotesResponseDto> GetPagedForUserAsync(Guid userId, NoteListQueryDto query, CancellationToken cancellationToken = default)
     {
-        var notes = await _noteRepository.GetByUserIdAsync(userId);
-        return notes.Select(MapToResponse).ToList();
+        if (query.Page < 1)
+        {
+            throw new AppException("Page must be at least 1.", StatusCodes.Status400BadRequest);
+        }
+
+        if (query.PageSize is < 1 or > MaxPageSize)
+        {
+            throw new AppException($"PageSize must be between 1 and {MaxPageSize}.", StatusCodes.Status400BadRequest);
+        }
+
+        var page = query.Page;
+        var pageSize = query.PageSize;
+
+        var sort = ParseSort(query.Sort);
+        var search = string.IsNullOrWhiteSpace(query.Q) ? null : query.Q.Trim();
+
+        var (items, totalCount) = await _noteRepository.GetPagedByUserIdAsync(
+            userId,
+            page,
+            pageSize,
+            search,
+            sort,
+            cancellationToken);
+
+        var totalPages = pageSize > 0 ? (int)Math.Ceiling(totalCount / (double)pageSize) : 0;
+
+        return new PagedNotesResponseDto
+        {
+            Items = items.Select(MapToResponse).ToList(),
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize,
+            TotalPages = totalPages
+        };
+    }
+
+    private static NoteListSort ParseSort(string? sort)
+    {
+        if (string.IsNullOrWhiteSpace(sort))
+        {
+            return NoteListSort.CreatedAtDesc;
+        }
+
+        return sort.Trim().ToLowerInvariant() switch
+        {
+            "createdat_desc" => NoteListSort.CreatedAtDesc,
+            "createdat_asc" => NoteListSort.CreatedAtAsc,
+            "updatedat_desc" => NoteListSort.UpdatedAtDesc,
+            "title_asc" => NoteListSort.TitleAsc,
+            "title_desc" => NoteListSort.TitleDesc,
+            _ => NoteListSort.CreatedAtDesc
+        };
     }
 
     private static NoteResponseDto MapToResponse(Note note)

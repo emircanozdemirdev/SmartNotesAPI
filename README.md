@@ -25,6 +25,7 @@ A production-quality **ASP.NET Core 9 Web API** that provides secure user authen
 - **User Registration & Login** with secure bcrypt-style password hashing
 - **JWT token generation** with configurable expiry, issuer, and audience validation
 - **Full CRUD for Notes** — each note is scoped to its owner, users cannot access each other's notes
+- **Paged note listing** — `GET /api/notes` supports `page`, `pageSize`, optional `q` (search), and `sort`; returns total count and page metadata
 - **Global exception middleware** — consistent JSON error responses across all failures
 - **EF Core Migrations** — schema is version-controlled, no `EnsureCreated()` hacks
 - **Race-condition-safe** registration — database-level unique constraint + `DbUpdateException` handling
@@ -39,6 +40,7 @@ A production-quality **ASP.NET Core 9 Web API** that provides secure user authen
 
 ```
 SmartNotesAPI/
+├── SmartNotesAPI.Tests/           # xUnit integration tests (WebApplicationFactory)
 ├── Controllers/
 │   ├── AuthController.cs          # POST /api/auth/register, /login
 │   └── NotesController.cs         # GET/POST/PUT/DELETE /api/notes
@@ -62,6 +64,7 @@ SmartNotesAPI/
 ├── Models/
 │   ├── User.cs                    # User entity
 │   ├── Note.cs                    # Note entity (UserId FK)
+│   ├── NoteListSort.cs            # Sort options for note listing
 │   └── Exceptions/
 │       └── AppException.cs        # Custom exception with HTTP status code
 │
@@ -73,7 +76,9 @@ SmartNotesAPI/
 │   └── Notes/
 │       ├── CreateNoteRequestDto.cs
 │       ├── UpdateNoteRequestDto.cs
-│       └── NoteResponseDto.cs
+│       ├── NoteResponseDto.cs
+│       ├── NoteListQueryDto.cs
+│       └── PagedNotesResponseDto.cs
 │
 ├── Data/
 │   └── AppDbContext.cs            # EF Core DbContext with model configuration
@@ -146,6 +151,14 @@ The API will be available at:
 Swagger UI (Development only): `https://localhost:7095/swagger`
 
 Health check: `https://localhost:7095/health`
+
+### 5. Run tests
+
+```bash
+dotnet test SmartNotesAPI.sln
+```
+
+Integration tests use `WebApplicationFactory` with an isolated temporary SQLite file per test host instance.
 
 ---
 
@@ -231,24 +244,43 @@ Content-Type: application/json
 
 All endpoints below require: `Authorization: Bearer <token>`
 
-#### Get all notes
+#### List notes (paged)
 
 ```
-GET /api/notes
+GET /api/notes?page=1&pageSize=20&sort=createdAt_desc&q=optional+search
+Authorization: Bearer <token>
 ```
+
+**Query parameters:**
+
+| Name | Default | Description |
+|------|---------|-------------|
+| `page` | `1` | 1-based page index (minimum `1`) |
+| `pageSize` | `20` | Items per page (minimum `1`, maximum `100`) |
+| `sort` | `createdAt_desc` | `createdAt_desc`, `createdAt_asc`, `updatedAt_desc`, `title_asc`, `title_desc` (unknown values fall back to `createdAt_desc`) |
+| `q` | — | Optional search term matched against title and content |
 
 **Response `200 OK`:**
 ```json
-[
-  {
-    "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-    "title": "My first note",
-    "content": "This is a secure note.",
-    "createdAtUtc": "2026-04-06T10:00:00Z",
-    "updatedAtUtc": null
-  }
-]
+{
+  "items": [
+    {
+      "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "title": "My first note",
+      "content": "This is a secure note.",
+      "createdAtUtc": "2026-04-06T10:00:00Z",
+      "updatedAtUtc": null
+    }
+  ],
+  "totalCount": 1,
+  "page": 1,
+  "pageSize": 20,
+  "totalPages": 1
+}
 ```
+
+**Error responses:**
+- `400 Bad Request` — invalid `page` or `pageSize`
 
 ---
 

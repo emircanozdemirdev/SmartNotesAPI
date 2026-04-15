@@ -14,13 +14,47 @@ public class NoteRepository : INoteRepository
         _dbContext = dbContext;
     }
 
-    public Task<List<Note>> GetByUserIdAsync(Guid userId)
+    public async Task<(List<Note> Items, int TotalCount)> GetPagedByUserIdAsync(
+        Guid userId,
+        int page,
+        int pageSize,
+        string? search,
+        NoteListSort sort,
+        CancellationToken cancellationToken = default)
     {
-        return _dbContext.Notes
+        var query = _dbContext.Notes
             .AsNoTracking()
-            .Where(x => x.UserId == userId)
-            .OrderByDescending(x => x.CreatedAtUtc)
-            .ToListAsync();
+            .Where(x => x.UserId == userId);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(x => x.Title.Contains(term) || x.Content.Contains(term));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        query = ApplySort(query, sort);
+
+        var items = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
+    private static IQueryable<Note> ApplySort(IQueryable<Note> query, NoteListSort sort)
+    {
+        return sort switch
+        {
+            NoteListSort.CreatedAtAsc => query.OrderBy(x => x.CreatedAtUtc),
+            NoteListSort.UpdatedAtDesc => query.OrderByDescending(x => x.UpdatedAtUtc ?? x.CreatedAtUtc),
+            NoteListSort.TitleAsc => query.OrderBy(x => x.Title).ThenByDescending(x => x.CreatedAtUtc),
+            NoteListSort.TitleDesc => query.OrderByDescending(x => x.Title).ThenByDescending(x => x.CreatedAtUtc),
+            NoteListSort.CreatedAtDesc => query.OrderByDescending(x => x.CreatedAtUtc),
+            _ => query.OrderByDescending(x => x.CreatedAtUtc)
+        };
     }
 
     public Task<Note?> GetByIdAndUserIdAsync(Guid noteId, Guid userId)
