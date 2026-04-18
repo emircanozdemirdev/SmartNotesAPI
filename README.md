@@ -17,6 +17,7 @@ A production-quality **ASP.NET Core 9 Web API** that provides secure user authen
 | API Docs | Swagger / Swashbuckle 6 |
 | Logging | Built-in `ILogger` + HTTP Logging Middleware |
 | Health Check | `MapHealthChecks` |
+| Container | Docker multi-stage image + optional Compose |
 
 ---
 
@@ -33,6 +34,7 @@ A production-quality **ASP.NET Core 9 Web API** that provides secure user authen
 - **Health endpoint** at `/health` for uptime monitoring
 - **HTTP request/response logging** with configurable fields
 - **Swagger UI** with JWT Bearer auth support (available in Development)
+- **Docker** — multi-stage `Dockerfile` and `docker-compose.yml` with a named volume for persistent SQLite
 
 ---
 
@@ -40,6 +42,10 @@ A production-quality **ASP.NET Core 9 Web API** that provides secure user authen
 
 ```
 SmartNotesAPI/
+├── Dockerfile                     # Multi-stage build, port 8080, SQLite under /data
+├── docker-compose.yml             # api service + volume for smartnotes.db
+├── .dockerignore
+├── .env.example                   # Template for JWT_KEY (copy to .env; .env is gitignored)
 ├── SmartNotesAPI.Tests/           # xUnit integration tests (WebApplicationFactory)
 ├── Controllers/
 │   ├── AuthController.cs          # POST /api/auth/register, /login
@@ -159,6 +165,29 @@ dotnet test SmartNotesAPI.sln
 ```
 
 Integration tests use `WebApplicationFactory` with an isolated temporary SQLite file per test host instance.
+
+### 6. Run with Docker
+
+Prerequisites: [Docker](https://docs.docker.com/get-docker/) with Compose v2.
+
+1. Copy [`.env.example`](.env.example) to `.env` in the repository root and set **`JWT_KEY`** to a secret of at least 32 characters (the file is gitignored).
+2. Build and start:
+
+```bash
+docker compose up --build
+```
+
+3. The API listens on **http://localhost:8080** (container port `8080`, mapped in [`docker-compose.yml`](docker-compose.yml)).
+   - Health: `http://localhost:8080/health`
+   - `ASPNETCORE_ENVIRONMENT` is **Production** in Compose, so **Swagger UI is not enabled** inside the container.
+
+SQLite is stored at `/data/smartnotes.db` in the container, backed by the **`smartnotes-data`** named volume so data survives container restarts.
+
+To build the image only:
+
+```bash
+docker build -t smartnotes-api:local .
+```
 
 ---
 

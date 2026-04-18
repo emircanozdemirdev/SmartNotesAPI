@@ -1,0 +1,16 @@
+**/.dockerignore
+**/.git
+**/.github
+**/bin
+**/obj
+**/out
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/.vs
+**/.vscode
+**/SmartNotesAPI.Tests
+**/*.user
+**/*.suo
+**/.env
+**/.env.*
